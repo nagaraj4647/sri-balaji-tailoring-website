@@ -2,13 +2,13 @@ import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
   title: 'Bridal Blouse Stitching Near Me | Sri Balaji Tailoring',
-  description: 'Custom bridal blouse stitching by Master Tailor J. Sundari — 15+ years of Aari & Zardosi embroidery, 5,000+ blouses crafted. Book your appointment today.',
+  description: 'Ladies blouse stitching, custom blouse designs and bridal Aari & Zardosi embroidery in Nenmeli, Sriperumbudur. Book an appointment with Sri Balaji Tailoring Centre.',
   alternates: {
     canonical: 'https://sri-balaji-tailoring-website-five.vercel.app/',
   },
   openGraph: {
     title: 'Bridal Blouse Stitching Near Me | Sri Balaji Tailoring',
-    description: 'Custom bridal blouse stitching by Master Tailor J. Sundari — 15+ years of Aari & Zardosi embroidery, 5,000+ blouses crafted. Book your appointment today.',
+    description: 'Ladies blouse stitching, custom blouse designs and bridal Aari & Zardosi embroidery in Nenmeli, Sriperumbudur. Book an appointment with Sri Balaji Tailoring Centre.',
     url: 'https://sri-balaji-tailoring-website-five.vercel.app/',
   }
 };
@@ -18,6 +18,23 @@ import Header from '@/components/Header';
 import Hero from '@/components/Hero';
 import Footer from '@/components/Footer';
 import MobileBottomNav from '@/components/MobileBottomNav';
+
+const tailoringFaqs = [
+  { question: 'Where is Sri Balaji Tailoring Centre?', answer: 'Sri Balaji Tailoring Centre is in Nenmeli, Sriperumbudur, Tamil Nadu. See the contact page for directions and shop details.' },
+  { question: 'What ladies tailoring services are available?', answer: 'Services include blouse stitching, custom blouse designs, bridal Aari and Zardosi embroidery, and other ladies tailoring work.' },
+  { question: 'How can I book a tailoring appointment?', answer: 'Use the online appointment portal to choose a service, date and available time, then enter your details and confirm your appointment.' },
+  { question: 'Can I discuss a blouse design before stitching?', answer: 'Yes. The appointment portal offers Blouse Design Consultation for neck designs, borders, sleeves and back patterns.' },
+];
+
+const faqSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  '@id': 'https://sri-balaji-tailoring-website-five.vercel.app/#tailoring-faq',
+  mainEntity: tailoringFaqs.map(({ question, answer }) => ({
+    '@type': 'Question', name: question,
+    acceptedAnswer: { '@type': 'Answer', text: answer },
+  })),
+};
 
 export default function Home() {
   return (
@@ -65,6 +82,23 @@ export default function Home() {
           </p>
         </div>
 
+      </section>
+
+      <section id="tailoring-faq" aria-labelledby="tailoring-faq-title" className="w-full max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 py-12 sm:py-16 border-t border-gold-500/20">
+        <h2 id="tailoring-faq-title" className="text-2xl sm:text-3xl font-serif font-bold text-maroon-950 mb-8">Tailoring questions, answered</h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {tailoringFaqs.map(({ question, answer }) => (
+            <article key={question} className="rounded-2xl border border-gold-500/20 bg-white/70 p-6">
+              <h3 className="text-lg font-serif font-bold text-maroon-950 mb-3">{question}</h3>
+              <p className="text-sm leading-relaxed text-stone-700">{answer}</p>
+            </article>
+          ))}
+        </div>
+        <div className="mt-6 flex flex-wrap gap-6 text-sm font-semibold text-maroon-950">
+          <a href="/contact" className="underline underline-offset-4">Shop details &amp; directions</a>
+          <a href="https://sri-balaji-tailoring-booking.vercel.app/" className="underline underline-offset-4">Book an appointment</a>
+        </div>
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema).replace(/</g, '\\u003c') }} />
       </section>
 
       {/* Footer */}
