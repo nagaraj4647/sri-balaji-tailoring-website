@@ -68,10 +68,9 @@ export default function RootLayout({
     "@type": "LocalBusiness",
     "name": "Sri Balaji Tailoring Centre",
     "image": "https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&q=80&w=1000",
-    "@id": "https://sribalajitailoring.com",
+    "@id": "https://sri-balaji-tailoring-website-five.vercel.app/#business",
     "url": "https://sri-balaji-tailoring-website-five.vercel.app",
     "telephone": "+917010858623",
-    "priceRange": "₹350 - ₹12,000",
     "address": {
       "@type": "PostalAddress",
       "streetAddress": "No.16, Vaniga Valagam, Nenmeli",
@@ -79,11 +78,6 @@ export default function RootLayout({
       "addressRegion": "Tamil Nadu",
       "postalCode": "602105",
       "addressCountry": "IN"
-    },
-    "geo": {
-      "@type": "GeoCoordinates",
-      "latitude": 12.9696,
-      "longitude": 79.9472
     },
     "openingHoursSpecification": [
       {
