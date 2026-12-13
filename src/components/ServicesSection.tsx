@@ -3,14 +3,20 @@
 import React, { useState, useEffect } from 'react';
 import { Scissors, Sparkles } from 'lucide-react';
 import Image from 'next/image';
-import { DataStore } from '@/lib/store';
+import { fetchContent } from '@/lib/contentClient';
 import { ServiceItem } from '@/lib/types';
 
 export default function ServicesSection() {
   const [services, setServices] = useState<ServiceItem[]>([]);
 
   useEffect(() => {
-    setServices(DataStore.getServices());
+    let alive = true;
+    fetchContent().then((content) => {
+      if (alive) setServices(content.services);
+    });
+    return () => {
+      alive = false;
+    };
   }, []);
 
   return (
