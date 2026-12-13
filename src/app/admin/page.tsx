@@ -12,12 +12,13 @@ import { collection, onSnapshot, addDoc, updateDoc, deleteDoc, serverTimestamp, 
 import { ref, uploadBytesResumable, getDownloadURL, deleteObject } from 'firebase/storage';
 import { ServiceItem, GalleryItem, Review, GalleryCategory } from '@/lib/types';
 import { BOOKING_URL, SHOP_PHONE, SHOP_ADDRESS } from '@/lib/constants';
+import StudentAdmin from '@/components/admin/StudentAdmin';
 
 export default function AdminDashboardPage() {
   const router = useRouter();
 
   // Active Tab
-  const [activeTab, setActiveTab] = useState<'services' | 'gallery' | 'reviews' | 'settings'>('services');
+  const [activeTab, setActiveTab] = useState<'services' | 'gallery' | 'reviews' | 'students' | 'settings'>('services');
 
   // Core Datasets for Main Website Content
   const [services, setServices] = useState<ServiceItem[]>([]);
@@ -311,6 +312,29 @@ export default function AdminDashboardPage() {
             </div>
       </header>
 
+      {/* Section tabs */}
+      <nav className="bg-stone-950 border-b border-stone-800 px-4 sm:px-8 py-2 flex gap-2 overflow-x-auto no-scrollbar">
+        {([
+          { id: 'services', label: 'Services' },
+          { id: 'gallery', label: 'Gallery' },
+          { id: 'reviews', label: 'Reviews' },
+          { id: 'students', label: 'Class Students' },
+          { id: 'settings', label: 'Settings' },
+        ] as const).map((tab) => (
+          <button
+            key={tab.id}
+            onClick={() => setActiveTab(tab.id)}
+            className={`px-3 py-2 rounded-xl text-xs font-bold uppercase tracking-wider whitespace-nowrap ${
+              activeTab === tab.id
+                ? 'bg-gold-500 text-maroon-950'
+                : 'bg-stone-900 text-stone-300 hover:bg-stone-800'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </nav>
+
       <main className="flex-1 p-4 sm:p-8 overflow-y-auto">
         {/* TAB 1: SERVICES MANAGER */}
         {activeTab === 'services' && (
@@ -456,6 +480,13 @@ export default function AdminDashboardPage() {
 
             </div>
 
+          </div>
+        )}
+
+        {/* TAB 5: CLASS STUDENTS */}
+        {activeTab === 'students' && (
+          <div className="space-y-6">
+            <StudentAdmin />
           </div>
         )}
 
