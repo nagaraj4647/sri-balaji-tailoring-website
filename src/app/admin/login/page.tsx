@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ShieldCheck, Lock, User, ArrowRight, Sparkles } from 'lucide-react';
-import { DataStore } from '@/lib/store';
+import { login } from '@/lib/contentClient';
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -11,21 +11,19 @@ export default function AdminLoginPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setLoading(true);
 
-    setTimeout(() => {
-      // Default credentials check
-      if (password === 'sundari') {
-        DataStore.setAdminLoggedIn(true);
-        router.push('/admin');
-      } else {
-        setError('Invalid Admin password.');
-        setLoading(false);
-      }
-    }, 600);
+    const result = await login(password);
+    if (result.ok) {
+      router.push('/admin');
+      return;
+    }
+
+    setError(result.error || 'Invalid Admin password.');
+    setLoading(false);
   };
 
   return (
