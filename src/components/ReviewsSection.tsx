@@ -2,14 +2,20 @@
 
 import React, { useState, useEffect } from 'react';
 import { Star, MessageSquare, ExternalLink, Sparkles, MapPin, Quote } from 'lucide-react';
-import { DataStore } from '@/lib/store';
+import { fetchContent } from '@/lib/contentClient';
 import { Review } from '@/lib/types';
 
 export default function ReviewsSection() {
   const [reviews, setReviews] = useState<Review[]>([]);
 
   useEffect(() => {
-    setReviews(DataStore.getReviews());
+    let alive = true;
+    fetchContent().then((content) => {
+      if (alive) setReviews(content.reviews);
+    });
+    return () => {
+      alive = false;
+    };
   }, []);
 
   return (

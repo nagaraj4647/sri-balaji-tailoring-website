@@ -6,10 +6,7 @@ import {
   ShieldCheck, Scissors, Grid, Star, Settings, 
   LogOut, Plus, Trash2, ExternalLink, MapPin, Phone, MessageCircle
 } from 'lucide-react';
-import { DataStore, INITIAL_SERVICES } from '@/lib/store';
-import { db, storage } from '@/lib/firebase';
-import { collection, onSnapshot, addDoc, updateDoc, deleteDoc, serverTimestamp, doc } from 'firebase/firestore';
-import { ref, uploadBytesResumable, getDownloadURL, deleteObject } from 'firebase/storage';
+import { fetchContent, isAdmin, logout as endAdminSession, saveContent, uploadImage } from '@/lib/contentClient';
 import { ServiceItem, GalleryItem, Review, GalleryCategory } from '@/lib/types';
 import { BOOKING_URL, SHOP_PHONE, SHOP_ADDRESS } from '@/lib/constants';
 import StudentAdmin from '@/components/admin/StudentAdmin';
@@ -50,30 +47,28 @@ export default function AdminDashboardPage() {
   const [newRevLocation, setNewRevLocation] = useState('Sriperumbudur');
 
   useEffect(() => {
-    // Auth Check
-    if (!DataStore.isAdminLoggedIn()) {
-      router.push('/admin/login');
-      return;
-    }
-    
-    setGallery(DataStore.getGallery());
-    setReviews(DataStore.getReviews());
+    let alive = true;
 
-    const unsubscribe = onSnapshot(collection(db, 'services'), (snapshot) => {
-      const svcs: ServiceItem[] = [];
-      snapshot.forEach((docSnap) => {
-        svcs.push({ id: docSnap.id, ...docSnap.data() } as ServiceItem);
-      });
-      setServices(svcs);
-    }, (error) => {
-      console.error('Firestore Error:', error);
-    });
+    (async () => {
+      if (!(await isAdmin())) {
+        router.push('/admin/login');
+        return;
+      }
 
-    return () => unsubscribe();
+      const content = await fetchContent();
+      if (!alive) return;
+      setServices(content.services);
+      setGallery(content.gallery);
+      setReviews(content.reviews);
+    })();
+
+    return () => {
+      alive = false;
+    };
   }, [router]);
 
-  const handleLogout = () => {
-    DataStore.setAdminLoggedIn(false);
+  const handleLogout = async () => {
+    await endAdminSession();
     router.push('/admin/login');
   };
 
@@ -104,68 +99,45 @@ export default function AdminDashboardPage() {
     setUploadProgress(0);
 
     try {
-      let finalImageUrl = '';
-      let finalImagePath = '';
-
+      let imageUrl = '';
       if (newServiceFile) {
-        const fileExt = newServiceFile.name.split('.').pop();
-        const fileName = `${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`;
-        const filePath = `services/${fileName}`;
-        const storageRef = ref(storage, filePath);
-        
-        const uploadTask = uploadBytesResumable(storageRef, newServiceFile);
-        
-        await new Promise<void>((resolve, reject) => {
-          uploadTask.on('state_changed', 
-            (snapshot) => {
-              const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
-              setUploadProgress(Math.round(progress));
-            }, 
-            (error) => reject(error), 
-            () => resolve()
-          );
-        });
-        
-        finalImageUrl = await getDownloadURL(storageRef);
-        finalImagePath = filePath;
+        setUploadProgress(30);
+        imageUrl = await uploadImage(newServiceFile);
+        setUploadProgress(80);
       }
+
+      let nextServices: ServiceItem[];
 
       if (editingServiceId) {
-        // Edit existing
-        const oldService = services.find(s => s.id === editingServiceId);
-        const updateData: any = {
-          name: newServiceName,
-          description: newServiceDesc,
-          updatedAt: serverTimestamp()
-        };
-        
-        if (finalImageUrl) {
-          updateData.imageUrl = finalImageUrl;
-          updateData.imagePath = finalImagePath;
-        }
-
-        await updateDoc(doc(db, 'services', editingServiceId), updateData);
-
-        // Delete old image if a new one was uploaded and old had an imagePath
-        if (finalImageUrl && oldService?.imagePath) {
-          try {
-            await deleteObject(ref(storage, oldService.imagePath));
-          } catch (err) {
-            console.error('Failed to delete old image', err);
-          }
-        }
+        nextServices = services.map((srv) =>
+          srv.id === editingServiceId
+            ? {
+                ...srv,
+                name: newServiceName,
+                description: newServiceDesc,
+                ...(imageUrl ? { imageUrl } : {}),
+              }
+            : srv
+        );
       } else {
-        // Add new
-        await addDoc(collection(db, 'services'), {
-          name: newServiceName,
-          category: 'Blouse Stitching', // Default category
-          description: newServiceDesc,
-          imageUrl: finalImageUrl,
-          imagePath: finalImagePath,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp()
-        });
+        nextServices = [
+          {
+            id: `srv-${Date.now()}`,
+            name: newServiceName,
+            category: 'Blouse Stitching',
+            description: newServiceDesc,
+            priceRange: '',
+            duration: '',
+            imageUrl,
+            featured: true,
+          },
+          ...services,
+        ];
       }
+
+      await saveContent({ services: nextServices });
+      setServices(nextServices);
+      setUploadProgress(100);
 
       setIsServiceModalOpen(false);
       setEditingServiceId(null);
@@ -183,39 +155,18 @@ export default function AdminDashboardPage() {
 
   const handleDeleteService = async (srv: ServiceItem) => {
     if (!window.confirm('Are you sure you want to delete this service?')) return;
+    const nextServices = services.filter((s) => s.id !== srv.id);
     try {
-      await deleteDoc(doc(db, 'services', srv.id));
-      if (srv.imagePath) {
-        await deleteObject(ref(storage, srv.imagePath)).catch(err => console.error('Error deleting image', err));
-      }
-    } catch (err) {
+      await saveContent({ services: nextServices });
+      setServices(nextServices);
+    } catch (err: any) {
       console.error('Failed to delete service', err);
-      alert('Failed to delete service');
-    }
-  };
-
-  const handleMigrateInitial = async () => {
-    if (!window.confirm('Migrate INITIAL_SERVICES to Firestore? This should only be done once.')) return;
-    try {
-      for (const srv of INITIAL_SERVICES) {
-        await addDoc(collection(db, 'services'), {
-          name: srv.name,
-          category: srv.category,
-          description: srv.description,
-          imageUrl: srv.imageUrl,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp()
-        });
-      }
-      alert('Migration successful!');
-    } catch (err) {
-      console.error(err);
-      alert('Migration failed.');
+      alert(err?.message || 'Failed to delete service');
     }
   };
 
   // Gallery Actions
-  const handleAddGallery = (e: React.FormEvent) => {
+  const handleAddGallery = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newGalTitle || !newGalImg) return;
     const newItem: GalleryItem = {
@@ -228,35 +179,55 @@ export default function AdminDashboardPage() {
       featured: true,
       createdAt: new Date().toISOString().split('T')[0],
     };
-    const updated = [newItem, ...gallery];
-    DataStore.saveGallery(updated);
-    setGallery(updated);
-    setIsGalleryModalOpen(false);
-    setNewGalTitle('');
-    setNewGalImg('');
-    setNewGalPrice('');
+    const nextGallery = [newItem, ...gallery];
+    try {
+      await saveContent({ gallery: nextGallery });
+      setGallery(nextGallery);
+      setIsGalleryModalOpen(false);
+      setNewGalTitle('');
+      setNewGalImg('');
+      setNewGalPrice('');
+    } catch (err: any) {
+      console.error(err);
+      alert(err?.message || 'Could not add that photo.');
+    }
   };
 
-  const handleDeleteGallery = (id: string) => {
-    const updated = gallery.filter(g => g.id !== id);
-    DataStore.saveGallery(updated);
-    setGallery(updated);
+  const handleDeleteGallery = async (id: string) => {
+    if (!window.confirm('Remove this photo from the gallery?')) return;
+    const nextGallery = gallery.filter((g) => g.id !== id);
+    try {
+      await saveContent({ gallery: nextGallery });
+      setGallery(nextGallery);
+    } catch (err: any) {
+      console.error(err);
+      alert(err?.message || 'Could not remove that photo.');
+    }
   };
 
   // Review Actions
-  const handleAddReview = (e: React.FormEvent) => {
+  const handleAddReview = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newRevName || !newRevComment) return;
-    const newRev = DataStore.addReview({
+    const newRev: Review = {
+      id: `rev-${Date.now()}`,
       customerName: newRevName,
       rating: Number(newRevRating),
       comment: newRevComment,
       location: newRevLocation,
-    });
-    setReviews([newRev, ...reviews]);
-    setIsReviewModalOpen(false);
-    setNewRevName('');
-    setNewRevComment('');
+      date: new Date().toISOString().split('T')[0],
+    };
+    const nextReviews = [newRev, ...reviews];
+    try {
+      await saveContent({ reviews: nextReviews });
+      setReviews(nextReviews);
+      setIsReviewModalOpen(false);
+      setNewRevName('');
+      setNewRevComment('');
+    } catch (err: any) {
+      console.error(err);
+      alert(err?.message || 'Could not save that testimonial.');
+    }
   };
 
   return (
@@ -289,10 +260,10 @@ export default function AdminDashboardPage() {
 
           <div className="flex gap-2">
                 <button
-                  onClick={handleMigrateInitial}
+                  onClick={handleLogout}
                   className="px-4 py-2 rounded-xl bg-stone-800 text-stone-300 font-bold text-xs uppercase tracking-wider hover:bg-stone-700"
                 >
-                  Migrate Data
+                  Log Out
                 </button>
                 <button
                   onClick={() => {
@@ -339,6 +310,11 @@ export default function AdminDashboardPage() {
         {/* TAB 1: SERVICES MANAGER */}
         {activeTab === 'services' && (
           <div className="space-y-6">
+            {services.length === 0 && (
+              <p className="text-xs text-stone-400">
+                No services yet. Use <span className="text-gold-400 font-bold">Add New Service</span> to put the first one on the website.
+              </p>
+            )}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {services.map((srv) => (
                 <div key={srv.id} className="p-5 rounded-3xl bg-stone-950 border border-stone-800 space-y-3 flex flex-col justify-between">

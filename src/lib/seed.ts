@@ -1,5 +1,7 @@
 import { ServiceItem, GalleryItem, Review } from './types';
 
+// Default site content. Used until the admin panel saves its own version.
+
 export const INITIAL_SERVICES: ServiceItem[] = [
   {
     id: 'srv-1',
@@ -364,97 +366,3 @@ export const INITIAL_REVIEWS: Review[] = [
     serviceUsed: 'Custom Blouse Designs',
   },
 ];
-
-const IS_CLIENT = typeof window !== 'undefined';
-
-const STORAGE_KEYS = {
-  SERVICES: 'sbt_services_v5',
-  GALLERY: 'sbt_gallery_v12',
-  REVIEWS: 'sbt_reviews',
-  ADMIN_AUTH: 'sbt_admin_logged_in',
-};
-
-export const DataStore = {
-  getServices: (): ServiceItem[] => {
-    if (!IS_CLIENT) return INITIAL_SERVICES;
-    const data = localStorage.getItem(STORAGE_KEYS.SERVICES);
-    if (!data) {
-      localStorage.setItem(STORAGE_KEYS.SERVICES, JSON.stringify(INITIAL_SERVICES));
-      return INITIAL_SERVICES;
-    }
-    try {
-      return JSON.parse(data);
-    } catch {
-      return INITIAL_SERVICES;
-    }
-  },
-
-  saveServices: (services: ServiceItem[]) => {
-    if (IS_CLIENT) {
-      localStorage.setItem(STORAGE_KEYS.SERVICES, JSON.stringify(services));
-    }
-  },
-
-  getGallery: (): GalleryItem[] => {
-    if (!IS_CLIENT) return INITIAL_GALLERY;
-    const data = localStorage.getItem(STORAGE_KEYS.GALLERY);
-    if (!data) {
-      localStorage.setItem(STORAGE_KEYS.GALLERY, JSON.stringify(INITIAL_GALLERY));
-      return INITIAL_GALLERY;
-    }
-    try {
-      return JSON.parse(data);
-    } catch {
-      return INITIAL_GALLERY;
-    }
-  },
-
-  saveGallery: (gallery: GalleryItem[]) => {
-    if (IS_CLIENT) {
-      localStorage.setItem(STORAGE_KEYS.GALLERY, JSON.stringify(gallery));
-    }
-  },
-
-  getReviews: (): Review[] => {
-    if (!IS_CLIENT) return INITIAL_REVIEWS;
-    const data = localStorage.getItem(STORAGE_KEYS.REVIEWS);
-    if (!data) {
-      localStorage.setItem(STORAGE_KEYS.REVIEWS, JSON.stringify(INITIAL_REVIEWS));
-      return INITIAL_REVIEWS;
-    }
-    try {
-      return JSON.parse(data);
-    } catch {
-      return INITIAL_REVIEWS;
-    }
-  },
-
-  addReview: (review: Omit<Review, 'id' | 'date'>): Review => {
-    const current = DataStore.getReviews();
-    const newReview: Review = {
-      ...review,
-      id: `rev-${Date.now()}`,
-      date: new Date().toISOString().split('T')[0],
-    };
-    const updated = [newReview, ...current];
-    if (IS_CLIENT) {
-      localStorage.setItem(STORAGE_KEYS.REVIEWS, JSON.stringify(updated));
-    }
-    return newReview;
-  },
-
-  isAdminLoggedIn: (): boolean => {
-    if (!IS_CLIENT) return false;
-    return localStorage.getItem(STORAGE_KEYS.ADMIN_AUTH) === 'true';
-  },
-
-  setAdminLoggedIn: (status: boolean) => {
-    if (IS_CLIENT) {
-      if (status) {
-        localStorage.setItem(STORAGE_KEYS.ADMIN_AUTH, 'true');
-      } else {
-        localStorage.removeItem(STORAGE_KEYS.ADMIN_AUTH);
-      }
-    }
-  }
-};
