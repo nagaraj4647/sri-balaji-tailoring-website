@@ -13,8 +13,10 @@ import {
   Clock,
   X,
   IndianRupee,
+  Settings2,
+  Save,
 } from 'lucide-react';
-import type { StudentList, StudentRecord } from '@/lib/classConfig';
+import type { ClassConfig, StudentList, StudentRecord } from '@/lib/classConfig';
 
 const KEY_STORAGE = 'sbtc-class-admin-key';
 
@@ -35,6 +37,14 @@ export default function StudentAdmin() {
   const [error, setError] = useState('');
   const [shotId, setShotId] = useState('');
   const [busyId, setBusyId] = useState('');
+
+  // class settings (fee + UPI ID) kept in the sheet's Config tab
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [feeInput, setFeeInput] = useState('');
+  const [upiInput, setUpiInput] = useState('');
+  const [savingSettings, setSavingSettings] = useState(false);
+  const [settingsMsg, setSettingsMsg] = useState('');
+  const [settingsError, setSettingsError] = useState('');
 
   useEffect(() => {
     try {
@@ -73,6 +83,51 @@ export default function StudentAdmin() {
   useEffect(() => {
     if (key) void load(key);
   }, [key, load]);
+
+  const loadSettings = useCallback(async () => {
+    try {
+      const res = await fetch('/api/students', { cache: 'no-store' });
+      const cfg = (await res.json()) as ClassConfig;
+      if (cfg && cfg.ok) {
+        setFeeInput(cfg.fee || '');
+        setUpiInput(cfg.upiId || '');
+      }
+    } catch {
+      // the settings card simply stays empty; the list still works
+    }
+  }, []);
+
+  useEffect(() => {
+    if (key) void loadSettings();
+  }, [key, loadSettings]);
+
+  const saveSettings = async () => {
+    setSavingSettings(true);
+    setSettingsMsg('');
+    setSettingsError('');
+    try {
+      const res = await fetch('/api/students/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          key,
+          values: { CLASS_FEE: feeInput.trim(), UPI_ID: upiInput.trim() },
+        }),
+      });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error || 'Could not save the class settings.');
+      const cfg = body.config as ClassConfig | undefined;
+      if (cfg) {
+        setFeeInput(cfg.fee || '');
+        setUpiInput(cfg.upiId || '');
+      }
+      setSettingsMsg('Saved. The class page now shows this.');
+    } catch (err: any) {
+      setSettingsError(err?.message || 'Could not save the class settings.');
+    } finally {
+      setSavingSettings(false);
+    }
+  };
 
   const unlock = (e: React.FormEvent) => {
     e.preventDefault();
@@ -200,6 +255,70 @@ export default function StudentAdmin() {
           </div>
         </div>
       ) : null}
+
+      {/* Class settings: what the /classes page shows */}
+      <div className="rounded-3xl bg-stone-950 border border-stone-800 p-4 space-y-3">
+        <button
+          onClick={() => setSettingsOpen((v) => !v)}
+          className="w-full flex items-center justify-between gap-2"
+        >
+          <span className="flex items-center gap-2 text-sm font-serif font-bold text-gold-400">
+            <Settings2 className="w-4 h-4" />
+            Class fee and UPI ID
+          </span>
+          <span className="text-[11px] text-stone-400">
+            {feeInput ? `\u20b9${feeInput}` : 'fee not set'} &middot; {upiInput || 'UPI not set'}
+            {' '}
+            {settingsOpen ? '\u25b2' : '\u25bc'}
+          </span>
+        </button>
+
+        {settingsOpen ? (
+          <div className="space-y-3 pt-1">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="block space-y-1">
+                <span className="text-[10px] uppercase tracking-wider text-stone-400">Class fee (Rs)</span>
+                <input
+                  value={feeInput}
+                  onChange={(e) => setFeeInput(e.target.value)}
+                  inputMode="numeric"
+                  placeholder="1000"
+                  className="w-full px-3 py-2.5 rounded-xl bg-stone-900 border border-stone-700 text-sm text-ivory-50 outline-none focus:border-gold-500"
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="text-[10px] uppercase tracking-wider text-stone-400">UPI ID</span>
+                <input
+                  value={upiInput}
+                  onChange={(e) => setUpiInput(e.target.value)}
+                  placeholder="name@okhdfcbank"
+                  className="w-full px-3 py-2.5 rounded-xl bg-stone-900 border border-stone-700 text-sm text-ivory-50 outline-none focus:border-gold-500"
+                />
+              </label>
+            </div>
+            <p className="text-[11px] text-stone-500">
+              Leave the UPI ID empty until the shop has one. A phone number is not a UPI ID - paying to a
+              guessed one can send money to a stranger.
+            </p>
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => void saveSettings()}
+                disabled={savingSettings}
+                className="px-4 py-2 rounded-xl bg-gold-500 text-maroon-950 text-xs font-bold flex items-center gap-1.5 disabled:opacity-50"
+              >
+                {savingSettings ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Save className="w-3.5 h-3.5" />
+                )}
+                Save
+              </button>
+              {settingsMsg ? <span className="text-[11px] text-emerald-400">{settingsMsg}</span> : null}
+              {settingsError ? <span className="text-[11px] text-red-400">{settingsError}</span> : null}
+            </div>
+          </div>
+        ) : null}
+      </div>
 
       {error ? (
         <div className="rounded-2xl bg-red-950/60 border border-red-500/40 px-4 py-3 text-sm text-red-200">
