@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { Grid, Eye } from 'lucide-react';
 import Image from 'next/image';
-import { DataStore } from '@/lib/store';
+import { fetchContent } from '@/lib/contentClient';
 import { GalleryItem } from '@/lib/types';
 import LightboxModal from './LightboxModal';
 
@@ -13,7 +13,13 @@ export default function GallerySection() {
   const [selectedLightboxItem, setSelectedLightboxItem] = useState<GalleryItem | null>(null);
 
   useEffect(() => {
-    setItems(DataStore.getGallery());
+    let alive = true;
+    fetchContent().then((content) => {
+      if (alive) setItems(content.gallery);
+    });
+    return () => {
+      alive = false;
+    };
   }, []);
 
   const categories: string[] = ['All', 'Bridal', 'Embroidery', 'Traditional', 'Modern'];
