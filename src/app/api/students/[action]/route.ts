@@ -74,6 +74,35 @@ export async function GET(req: NextRequest, ctx: Ctx) {
 
 export async function POST(req: NextRequest, ctx: Ctx) {
   const { action } = await ctx.params;
+
+  // POST /api/students/config -> save the class fee / UPI ID into the sheet
+  if (action === 'config') {
+    try {
+      const body = await req.json();
+      const key = String(body.key || '');
+      const values = body.values && typeof body.values === 'object' ? body.values : null;
+      if (!key || !values) {
+        return NextResponse.json({ error: 'Passcode and values are required.' }, { status: 400 });
+      }
+      const result = await callClassBackend<{
+        ok: boolean;
+        error?: string;
+        changed?: string[];
+        config?: unknown;
+      }>({ action: 'saveConfig', key, values });
+
+      if (!result.ok) {
+        return NextResponse.json({ error: result.error || 'Could not save.' }, { status: 400 });
+      }
+      return NextResponse.json({ success: true, changed: result.changed || [], config: result.config });
+    } catch (error: any) {
+      return NextResponse.json(
+        { error: error?.message || 'Could not reach the class registration service.' },
+        { status: 502 }
+      );
+    }
+  }
+
   if (action !== 'status') {
     return NextResponse.json({ error: 'Unknown action.' }, { status: 404 });
   }
